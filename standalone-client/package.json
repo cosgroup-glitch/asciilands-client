@@ -1,0 +1,17 @@
+{
+  "name": "asciilands-desktop",
+  "productName": "Asciilands Desktop",
+  "version": "0.1.87",
+  "private": true,
+  "description": "Unofficial standalone Asciilands client with isolated sessions and local diagnostics.",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.cjs",
+    "build": "node scripts/build.cjs"
+  },
+  "devDependencies": {
+    "electron": "45.1.0",
+    "@electron/packager": "20.3.0"
+  }
+}

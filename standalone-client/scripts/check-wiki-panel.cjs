@@ -1,0 +1,52 @@
+'use strict';
+const {app,BrowserWindow}=require('electron'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+require('../wiki-runtime.cjs').isolateWiki(app);
+const output=path.resolve(__dirname,'../test-output/wiki-panel');fs.mkdirSync(output,{recursive:true});app.setPath('userData',path.join(output,'profile'));
+app.whenReady().then(async()=>{
+  const win=new BrowserWindow({show:false,width:1200,height:900,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}});
+  const run=script=>win.webContents.executeJavaScript(script);
+  try{
+    await win.loadURL('https://asciilands.io/play/');
+    await run(`localStorage.removeItem('asciilands.wikiTabs.v1');window.ak_wsState={currentZoneId:'explore-p13-m5'};${fs.readFileSync(path.resolve(__dirname,'../../hud-mover/wiki-panel.js'),'utf8')}`);
+    assert.equal(await run(`document.querySelector('#al-wiki-panel-host').shadowRoot.querySelectorAll('iframe').length`),0);
+    await run(`window.wiki=document.querySelector('#al-wiki-panel-host').shadowRoot;wiki.querySelector('#wiki-toggle').click();`);
+    assert.equal(await run(`wiki.querySelector('iframe').src`),'https://wiki.asciilands.io/region/p13-m5');
+    assert.equal(await run(`wiki.querySelector('#wiki-window').hidden`),false);
+    const layout=await run(`(()=>{const r=wiki.querySelector('#wiki-toggle').getBoundingClientRect();return {right:innerWidth-r.right,bottom:innerHeight-r.bottom,width:r.width};})()`);
+    assert.equal(layout.right,68);assert.equal(layout.bottom,17);assert.equal(layout.width,36);
+    // Wait for the actual wiki page to load, then capture its rendered panel.
+    await new Promise(resolve=>setTimeout(resolve,5000));
+    const wikiFrame=win.webContents.mainFrame.frames.find(frame=>frame.url==='https://wiki.asciilands.io/region/p13-m5');
+    assert.ok(wikiFrame,'Wiki frame must load within the allowed game origin');
+    assert.match(await wikiFrame.executeJavaScript('document.title'),/Dawn Raven Dunes/i);
+    const panelRect=()=>run(`(()=>{const r=wiki.querySelector('#wiki-window').getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};})()`);
+    const before=await panelRect();
+    const header=await run(`(()=>{const r=wiki.querySelector('header strong').getBoundingClientRect();return {x:Math.round(r.left+10),y:Math.round(r.top+r.height/2)};})()`);
+    win.webContents.sendInputEvent({type:'mouseMove',x:header.x,y:header.y});
+    win.webContents.sendInputEvent({type:'mouseDown',x:header.x,y:header.y,button:'left',clickCount:1});
+    win.webContents.sendInputEvent({type:'mouseMove',x:header.x-130,y:header.y-40});
+    win.webContents.sendInputEvent({type:'mouseUp',x:header.x-130,y:header.y-40,button:'left',clickCount:1});
+    await new Promise(resolve=>setTimeout(resolve,150));
+    const moved=await panelRect();assert.ok(moved.x<before.x-100,'Title-bar dragging must move the panel');
+    assert.ok(moved.y>=0);assert.equal(moved.width,before.width);
+    await run(`wiki.querySelector('#wiki-fullscreen').click();`);
+    let expanded=await panelRect();const viewport=await run('({width:innerWidth,height:innerHeight})');
+    assert.equal(expanded.x,0);assert.equal(expanded.y,0);assert.equal(expanded.width,viewport.width);assert.equal(expanded.height,viewport.height);
+    assert.equal(await run(`wiki.querySelector('#wiki-fullscreen').getAttribute('aria-pressed')`),'true');
+    assert.equal(win.webContents.mainFrame.frames.some(frame=>frame===wikiFrame),true,'Fullscreen must preserve the embedded page');
+    await new Promise(resolve=>setTimeout(resolve,300));
+    fs.writeFileSync(path.join(output,'wiki-fullscreen.png'),(await win.webContents.capturePage()).toPNG());
+    await run(`wiki.querySelector('#wiki-fullscreen').click();`);assert.deepEqual(await panelRect(),moved);
+    await new Promise(resolve=>setTimeout(resolve,300));
+    fs.writeFileSync(path.join(output,'wiki-open.png'),(await win.webContents.capturePage()).toPNG());
+    await run(`ak_wsState.currentZoneId='explore-m2-p4';wiki.querySelector('#wiki-current').click();`);
+    assert.equal(await run(`wiki.querySelector('iframe').src`),'https://wiki.asciilands.io/region/m2-p4');
+    await run(`wiki.querySelector('#wiki-close').click();`);assert.equal(await run(`wiki.querySelectorAll('iframe').length`),0);
+    assert.equal(await run(`wiki.querySelector('#wiki-toggle').getAttribute('aria-expanded')`),'false');
+    await run(`ak_wsState.currentZoneId='starter-01';wiki.querySelector('#wiki-toggle').click();`);assert.equal(await run(`wiki.querySelector('iframe').src`),'https://wiki.asciilands.io/region/m2-p4');
+    await run(`wiki.querySelector('#wiki-current').click();`);assert.equal(await run(`wiki.querySelector('iframe').src`),'https://wiki.asciilands.io/');
+    await run(`document.documentElement.setAttribute('data-al-extension-stale','true');`);
+    assert.equal(await run(`document.querySelector('#al-wiki-panel-host').hidden`),true);
+    console.log('Wiki panel checks pass: real title-bar dragging, fullscreen/restore, page preserved, current-region links, close and stale-addon cleanup.');app.exit(0);
+  }catch(error){console.error(error);app.exit(1);}finally{if(!win.isDestroyed())win.destroy();}
+});setTimeout(()=>app.exit(2),25000);

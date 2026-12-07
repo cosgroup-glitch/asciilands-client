@@ -1,0 +1,64 @@
+{
+    "manifest_version": 3,
+    "name": "Asciilands HUD Mover",
+    "version": "0.11.54",
+    "description": "Move the health, stamina, food and mana bars in Asciilands.",
+    "permissions": [
+        "storage",
+        "clipboardRead"
+    ],
+    "content_scripts": [
+        {
+            "matches": [
+                "https://wiki.asciilands.io/*"
+            ],
+            "js": [
+                "wiki-navigation.js"
+            ],
+            "all_frames": true,
+            "run_at": "document_idle"
+        },
+        {
+            "matches": [
+                "https://asciilands.io/play/*"
+            ],
+            "js": [
+                "storage.js",
+                "radar-panel.js",
+                "hud-mover.js",
+                "minimap-resize.js",
+                "ore-settings.js",
+                "wildlife-triangles.js",
+                "forge-view.js",
+                "forge-feedback.js",
+                "build-dock.js",
+                "alchemy-racks.js"
+            ],
+            "run_at": "document_idle"
+        },
+        {
+            "matches": [
+                "https://asciilands.io/play/*"
+            ],
+            "js": [
+                "meteor-watch.js",
+                "chest-tracker.js",
+                "apple-observations.js",
+                "ochre-observations.js",
+                "radar-catalog.js",
+                "game-data.js",
+                "ore-markers.js",
+                "connection-monitor.js",
+                "wiki-panel.js",
+                "camera-zoom.js",
+                "interaction-picker.js",
+                "town-members.js",
+                "still-assist.js",
+                "forge-timing.js",
+                "auto-forge.js"
+            ],
+            "world": "MAIN",
+            "run_at": "document_idle"
+        }
+    ]
+}
